@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>派对游戏测试</title>
+</head>
+<body>
+<h3>第一步：登录 (写入Session)</h3>
+<input type="text" id="username" placeholder="输入用户名">
+<button onclick="login()">登录</button>
+
+<h3>第二步：连接 WebSocket</h3>
+<button onclick="connect()">连接游戏服务器</button>
+
+<h3>操作区</h3>
+<input type="text" id="msg" placeholder="发送内容">
+<input type="text" id="toUser" placeholder="发送给谁">
+<button onclick="send()">发送消息</button>
+
+<div id="log"></div>
+
+<script>
+    let ws;
+
+    async function login() {
+        let username = document.getElementById("username").value;
+        // 发送登录请求，建立 Session
+        await fetch('/login?username=' + username, { method: 'POST' });
+        log("登录成功: " + username);
+    }
+
+    function connect() {
+        // 连接 WebSocket，浏览器会自动带上刚才的 Session Cookie
+        ws = new WebSocket("ws://localhost:8080/party");
+
+        ws.onopen = function() {
+            log("WebSocket 已连接");
+        };
+
+        ws.onmessage = function(event) {
+            log("收到消息: " + event.data);
+        };
+    }
+
+    function send() {
+        let msg = {
+            toName: document.getElementById("toUser").value,
+            message: document.getElementById("msg").value,
+            type: "CHAT" // 配合第二步的修改
+        };
+        ws.send(JSON.stringify(msg));
+    }
+
+    function log(text) {
+        let div = document.createElement("div");
+        div.innerText = text;
+        document.getElementById("log").appendChild(div);
+    }
+</script>
+</body>
+</html>
