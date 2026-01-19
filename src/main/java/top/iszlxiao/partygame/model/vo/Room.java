@@ -28,6 +28,12 @@ public class Room {
     // 本局的词语对 [平民词, 卧底词]
     private String[] currentWordPair;
 
+    // 玩家存活状态 (Key: 用户名, Value: true活着 / false出局)
+    private Map<String, Boolean> playerAlive = new ConcurrentHashMap<>();
+
+    // 玩家当前投票 (Key: 投票者, Value: 被投者)
+    private Map<String, String> currentVotes = new ConcurrentHashMap<>();
+
     public Room(String roomId, String owner) {
         this.roomId = roomId;
         this.owner = owner;
@@ -39,6 +45,8 @@ public class Room {
     public void addPlayer(String player) {
         if (!players.contains(player)) {
             players.add(player);
+            // 默认存活
+            playerAlive.put(player, true);
         }
     }
 
@@ -47,5 +55,12 @@ public class Room {
         // 清理该玩家的游戏数据
         playerWords.remove(player);
         playerIdentities.remove(player);
+        playerAlive.remove(player);
+        currentVotes.remove(player);
+    }
+    
+    // 清除上一轮投票
+    public void clearVotes() {
+        currentVotes.clear();
     }
 }

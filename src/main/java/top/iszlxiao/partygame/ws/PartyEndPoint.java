@@ -59,7 +59,11 @@ public class PartyEndPoint {
                     handleStartGame(currentUser);
                     break;
                 case GAME_ACTION:
-                    // handleGameAction(currentUser, msg);
+                    // 处理投票指令 (GAME_ACTION 消息格式: "VOTE:targetUser")
+                    if (msg.getMessage().startsWith("VOTE:")) {
+                        String target = msg.getMessage().substring(5);
+                        handleVote(currentUser, target);
+                    }
                     break;
                 default:
                     break;
@@ -121,9 +125,50 @@ public class PartyEndPoint {
                 gameStartMsg.put("type", "GAME_STARTED");
                 gameStartMsg.put("word", word);
                 gameStartMsg.put("identity", identity);
+                gameStartMsg.put("roomInfo", room); // 新增：携带最新房间状态(包含复活后的 playerAlive)
 
                 sendToUser(player, gameStartMsg.toJSONString());
             }
+        }
+    }
+
+    /**
+     * 处理投票逻辑
+     */
+    private void handleVote(String voter, String target) throws IOException {
+        Room room = gameService.getRoomByPlayer(voter);
+        if (room == null) return;
+
+        // 1. 调用 Service 投票
+        int result = gameService.vote(room.getRoomId(), voter, target);
+
+        // 2. 广播 "投票进度更新" (不广播谁投了谁，只广播进度)
+        JSONObject updateMsg = new JSONObject();
+        updateMsg.put("type", "VOTE_UPDATE");
+        updateMsg.put("voteCount", room.getCurrentVotes().size());
+        updateMsg.put("aliveCount", room.getPlayerAlive().values().stream().filter(Boolean::booleanValue).count());
+        broadcastToRoom(room, updateMsg.toJSONString());
+
+        // 3. 如果所有人投完 (result == 1)，进行结算
+        if (result == 1) {
+            Map<String, Object> settlement = gameService.settleVote(room.getRoomId());
+            
+            // 广播结算结果
+            JSONObject roundMsg = new JSONObject();
+            roundMsg.put("type", "ROUND_REPORT");
+            roundMsg.put("eliminated", settlement.get("eliminated")); // 被淘汰者 (可能为null)
+            
+            String status = (String) settlement.get("status");
+            if ("GAME_OVER".equals(status)) {
+                roundMsg.put("type", "GAME_OVER");
+                roundMsg.put("winner", settlement.get("winner"));
+                roundMsg.put("identities", settlement.get("identities"));
+                // 携带词语信息
+                roundMsg.put("civilianWord", settlement.get("civilianWord"));
+                roundMsg.put("spyWord", settlement.get("spyWord"));
+            }
+            
+            broadcastToRoom(room, roundMsg.toJSONString());
         }
     }
 
